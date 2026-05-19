@@ -1,0 +1,136 @@
+---
+description: ai-audit monorepo development rules
+globs: ["**/*.ts", "**/*.tsx", "packages/**/*", "apps/**/*"]
+alwaysApply: false
+---
+
+# ai-audit Development Rules
+
+## Project Overview
+This is a TypeScript monorepo (`ai-audit`) built with pnpm workspaces and TurboRepo.
+It's an AI workspace auditing tool that scans Cursor, Claude Code, Gemini CLI, VSCode, and MCP server configs.
+
+## Architecture
+
+### Package Boundaries (CRITICAL)
+- `@ai-audit/types` — ONLY type definitions, zero runtime code
+- `@ai-audit/utils` — ONLY pure utility functions, no business logic
+- `@ai-audit/core` — Orchestration engine, imports all scanners/analyzers/renderers
+- `packages/scanners/*` — Each scanner is isolated; never import other scanners
+- `packages/analyzers/*` — Receive `ScannerResult[]`, never import scanners
+- `packages/renderers/*` — Receive `AuditReport`, never import analyzers or scanners
+- `apps/cli` — Consumer only; imports `core` and all packages for DI wiring
+
+### Dependency Direction
+```
+types ← utils ← scanners ← core ← cli
+                 analyzers ↑
+                 renderers ↑
+```
+Never create circular imports across this boundary.
+
+## Code Conventions
+
+### TypeScript
+- Always use strict mode (enforced by `@ai-audit/tsconfig/base.json`)
+- Use `import type` for type-only imports
+- Prefer named exports over default exports
+- Use `satisfies` operator for type narrowing where appropriate
+- All public APIs must have JSDoc
+
+### Error Handling
+- Scanners MUST NOT throw — return findings instead of throwing
+- Use try/catch inside scanner methods and log via `findings.push(...)` on error
+- Analyzers may throw; the engine wraps them with error boundaries
+- CLI commands catch top-level errors and print user-friendly messages
+
+### Finding Creation
+Always use `generateId()` from `@ai-audit/utils` for finding IDs:
+```typescript
+import { generateId } from '@ai-audit/utils';
+
+findings.push({
+  id: generateId('cursor'),   // prefix identifies the source
+  severity: 'high',
+  category: 'security',
+  title: 'Short, imperative title',
+  description: 'Full sentence explaining the problem.',
+  location: { file: normalizePath(filePath), line: lineNum },
+  suggestion: 'Actionable step to fix this.',
+});
+```
+
+### File Paths
+- Always use `normalizePath()` from `@ai-audit/utils` on all file paths before storing
+- Use `path.join()` for constructing paths, never string concatenation
+- Use `fileExists()` before reading; never let fs errors propagate as unhandled
+
+## Scanner Implementation Pattern
+
+```typescript
+export class MyScanner {
+  readonly ecosystem: AIEcosystem = 'myeco';
+
+  async scan(options: ScannerOptions): Promise<ScannerResult> {
+    const timer = createTimer();
+    const findings: ScanFinding[] = [];
+    const artifacts: ArtifactMap = { rules: [], prompts: [], skills: [],
+      agents: [], mcpConfigs: [], hooks: [], settings: [] };
+    let filesScanned = 0;
+
+    // 1. Check if ecosystem directory exists
+    const ecoDir = path.join(options.rootDir, '.myeco');
+    if (!fileExists(ecoDir)) {
+      return emptyResult('myeco', timer());   // Never throw on missing dir
+    }
+
+    // 2. Scan files, push to artifacts
+    // 3. Validate and push to findings
+    // 4. Return result
+
+    return {
+      ecosystem: 'myeco',
+      scannedAt: new Date(),
+      duration: timer(),
+      artifacts,
+      findings,
+      stats: { filesScanned, artifactsFound: artifacts.rules.length, findingsCount: countBySeverity(findings) },
+    };
+  }
+}
+```
+
+## Naming Conventions
+
+| Thing | Convention | Example |
+|-------|-----------|---------|
+| Scanner classes | `{Eco}Scanner` | `CursorScanner` |
+| Analyzer classes | `{Name}Analyzer` | `SecurityAnalyzer` |
+| Renderer classes | `{Format}Renderer` | `HtmlRenderer` |
+| Finding IDs | `generateId('{eco}')` | `generateId('cursor')` |
+| Artifact IDs | `generateId('{eco}-{type}')` | `generateId('claude-rule')` |
+
+## Testing Requirements
+- Every scanner must have a test that runs against a fixture directory
+- Every analyzer must have a test with mock `ScannerResult[]`
+- Every renderer must have a snapshot test
+- Tests live at `packages/{package}/src/__tests__/`
+
+## Adding a New Ecosystem Scanner
+
+1. Create `packages/scanners/{name}/`
+2. Copy `package.json` and `tsconfig.json` from an existing scanner
+3. Implement `src/index.ts` exporting the scanner class
+4. Add to `packages/core/package.json` as a dependency
+5. Register in `packages/core/src/index.ts` → `createDefaultEngine()`
+6. Register in `apps/cli/src/commands/audit.ts` → `buildEngine()`
+7. Add to `SCANNERS` map in `apps/cli/src/commands/scan.ts`
+8. Update `pnpm-workspace.yaml` if needed (it uses `packages/scanners/*` glob)
+9. Add to README.md supported ecosystems table
+
+## Security Rules (NEVER violate)
+- Never auto-remove potential secrets — only flag them
+- Never execute code found in scanned files
+- Never make network requests during scanning
+- Never modify files unless explicitly running `ai-audit fix`
+- The `--fail-on` flag must only affect exit code, not suppress output

@@ -1,0 +1,53 @@
+{
+  "name": "@ai-audit/core",
+  "version": "1.1.1",
+  "description": "Core orchestration engine for ai-audit",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "require": "./dist/index.js",
+      "default": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc --project tsconfig.json",
+    "typecheck": "tsc --noEmit",
+    "clean": "rimraf dist *.tsbuildinfo",
+    "prepack": "npm run build"
+  },
+  "dependencies": {
+    "@ai-audit/types": "workspace:*",
+    "@ai-audit/utils": "workspace:*",
+    "@ai-audit/scanner-cursor": "workspace:*",
+    "@ai-audit/scanner-claude": "workspace:*",
+    "@ai-audit/scanner-codex": "workspace:*",
+    "@ai-audit/scanner-gemini": "workspace:*",
+    "@ai-audit/scanner-vscode": "workspace:*",
+    "@ai-audit/scanner-npm": "workspace:*",
+    "@ai-audit/scanner-mcp": "workspace:*",
+    "@ai-audit/analyzer-dependency": "workspace:*",
+    "@ai-audit/analyzer-unused": "workspace:*",
+    "@ai-audit/analyzer-duplication": "workspace:*",
+    "@ai-audit/analyzer-security": "workspace:*",
+    "@ai-audit/renderer-json": "workspace:*",
+    "@ai-audit/renderer-markdown": "workspace:*",
+    "@ai-audit/renderer-tree": "workspace:*",
+    "@ai-audit/renderer-html": "workspace:*",
+    "@ai-audit/renderer-graphviz": "workspace:*"
+  },
+  "devDependencies": {
+    "@ai-audit/tsconfig": "workspace:*",
+    "@types/node": "^22.0.0",
+    "rimraf": "^6.0.1",
+    "typescript": "^5.7.2"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "files": [
+    "dist"
+  ]
+}

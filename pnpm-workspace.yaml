@@ -1,0 +1,7 @@
+packages:
+  - "apps/*"
+  - "packages/*"
+  - "packages/scanners/*"
+  - "packages/analyzers/*"
+  - "packages/renderers/*"
+  - "tooling/*"
